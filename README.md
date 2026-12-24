@@ -12,4 +12,4 @@ Demo admin: `admin@sewa.local` / `ChangeMe123!`. Seeded workers use `worker1@sew
 
 ## Phase 1 notes
 
-The public discovery experience, Prisma schema, secure password hashing, signed HTTP-only sessions, admin seed and verified-worker visibility are included. Payment is deliberately offline/unpaid. Private document storage is represented by a non-public path field and should be wired to private object storage before production. Booking and dashboard APIs are the next implementation slice for full workflow completion.
+Phase 2 adds an advanced booking foundation: lifecycle statuses, server-side transitions, conflict checks, activity timelines, notifications, cancellation metadata, rescheduling/cancellation request models, dispute-compatible statuses, and authenticated booking APIs. Payment remains deliberately offline/unpaid. Before production, add a proper time-range overlap query, recurring availability rules, calendar UI, expiry worker/cron, reschedule and admin review screens, and private document storage.
