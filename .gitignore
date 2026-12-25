@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.env
+.env.local
+.env.*.local
+!.env.example
+*.log
+*.tsbuildinfo
+npm-debug.log*
+prisma/*.db
+prisma/*.db-journal
+.DS_Store
+Thumbs.db

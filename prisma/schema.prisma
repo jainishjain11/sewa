@@ -1,35 +1,383 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "mysql" url = env("DATABASE_URL") }
-enum Role { CUSTOMER WORKER ADMIN }
-enum VerificationStatus { NOT_SUBMITTED PENDING APPROVED REJECTED }
-enum BookingStatus { PENDING ACCEPTED CONFIRMED IN_PROGRESS COMPLETED DECLINED CANCELLED EXPIRED DISPUTED }
-enum PaymentStatus { UNPAID PAID }
-enum ComplaintStatus { OPEN IN_REVIEW RESOLVED CLOSED }
-enum RequestStatus { PENDING APPROVED REJECTED }
-enum PaymentState { CREATED PENDING SUCCESSFUL FAILED CANCELLED REFUND_PENDING PARTIALLY_REFUNDED REFUNDED }
-enum PaymentMethod { UPI CARD NET_BANKING PAY_LATER }
-enum EarningStatus { PENDING AVAILABLE PROCESSING PAID ON_HOLD REVERSED }
-enum PayoutStatus { REQUESTED APPROVED PROCESSING COMPLETED REJECTED }
-enum RefundStatus { REQUESTED APPROVED PROCESSING COMPLETED REJECTED }
-enum LedgerType { PAYMENT_SUCCESS PAYMENT_FAILURE COMMISSION_CREDIT WORKER_EARNING_CREDIT REFUND_INITIATED REFUND_COMPLETED WORKER_PAYOUT_REQUESTED WORKER_PAYOUT_COMPLETED EARNING_REVERSAL }
-model User { id String @id @default(cuid()) fullName String email String @unique phone String passwordHash String role Role isActive Boolean @default(true) createdAt DateTime @default(now()) updatedAt DateTime @updatedAt workerProfile WorkerProfile? customerBookings Booking[] @relation("CustomerBookings") complaints Complaint[] @relation("Reporter") notifications Notification[] payments Payment[] payouts WorkerPayout[] }
-model ServiceCategory { id String @id @default(cuid()) name String @unique slug String @unique description String imageUrl String isActive Boolean @default(true) workers WorkerService[] bookings Booking[] }
-model WorkerProfile { id String @id @default(cuid()) userId String @unique bio String skills String experienceYears Int languages String hourlyRate Decimal @db.Decimal(10,2) photoUrl String? verificationStatus VerificationStatus @default(NOT_SUBMITTED) rejectionReason String? isAvailable Boolean @default(true) user User @relation(fields:[userId],references:[id],onDelete:Cascade) services WorkerService[] availability Availability[] bookings Booking[] @relation("WorkerBookings") documents VerificationDocument[] earnings WorkerEarning[] payouts WorkerPayout[] }
-model WorkerService { workerId String categoryId String worker WorkerProfile @relation(fields:[workerId],references:[id],onDelete:Cascade) category ServiceCategory @relation(fields:[categoryId],references:[id]) @@id([workerId,categoryId]) }
-model VerificationDocument { id String @id @default(cuid()) workerId String docType String docNumber String privatePath String status VerificationStatus @default(PENDING) submittedAt DateTime @default(now()) worker WorkerProfile @relation(fields:[workerId],references:[id],onDelete:Cascade) }
-model Availability { id String @id @default(cuid()) workerId String date DateTime startTime String endTime String worker WorkerProfile @relation(fields:[workerId],references:[id],onDelete:Cascade) @@index([workerId,date]) }
-model Booking { id String @id @default(cuid()) customerId String workerId String categoryId String serviceDate DateTime startTime String durationHours Int totalAmount Decimal @db.Decimal(10,2) workerEarnings Decimal @db.Decimal(10,2) commission Decimal @db.Decimal(10,2) status BookingStatus @default(PENDING) paymentStatus PaymentStatus @default(UNPAID) cancelledById String? cancellationReason String? cancelledAt DateTime? createdAt DateTime @default(now()) updatedAt DateTime @updatedAt customer User @relation("CustomerBookings",fields:[customerId],references:[id]) worker WorkerProfile @relation("WorkerBookings",fields:[workerId],references:[id]) category ServiceCategory @relation(fields:[categoryId],references:[id]) complaints Complaint[] activities BookingActivity[] reschedules BookingRescheduleRequest[] cancellations BookingCancellationRequest[] notifications Notification[] payments Payment[] commissions Commission[] earnings WorkerEarning[] refunds Refund[] ledgerEntries FinancialLedgerEntry[] @@index([workerId,serviceDate]) @@index([customerId,createdAt]) @@index([status]) }
-model Complaint { id String @id @default(cuid()) bookingId String reporterId String category String description String status ComplaintStatus @default(OPEN) createdAt DateTime @default(now()) updatedAt DateTime @updatedAt booking Booking @relation(fields:[bookingId],references:[id]) reporter User @relation("Reporter",fields:[reporterId],references:[id]) }
-model BookingActivity { id String @id @default(cuid()) bookingId String status BookingStatus? note String? actorId String? createdAt DateTime @default(now()) booking Booking @relation(fields:[bookingId],references:[id],onDelete:Cascade) @@index([bookingId,createdAt]) }
-model BookingRescheduleRequest { id String @id @default(cuid()) bookingId String requesterId String proposedDate DateTime proposedStartTime String proposedDuration Int status RequestStatus @default(PENDING) decisionNote String? createdAt DateTime @default(now()) decidedAt DateTime? booking Booking @relation(fields:[bookingId],references:[id],onDelete:Cascade) @@index([bookingId,status]) }
-model BookingCancellationRequest { id String @id @default(cuid()) bookingId String requesterId String reason String status RequestStatus @default(PENDING) decisionNote String? createdAt DateTime @default(now()) decidedAt DateTime? booking Booking @relation(fields:[bookingId],references:[id],onDelete:Cascade) @@index([status,createdAt]) }
-model Notification { id String @id @default(cuid()) userId String bookingId String? title String message String readAt DateTime? createdAt DateTime @default(now()) user User @relation(fields:[userId],references:[id],onDelete:Cascade) booking Booking? @relation(fields:[bookingId],references:[id],onDelete:SetNull) @@index([userId,readAt,createdAt]) }
-model AdminAuditLog { id String @id @default(cuid()) adminId String action String entityId String reason String createdAt DateTime @default(now()) @@index([entityId,createdAt]) }
-model Payment { id String @id @default(cuid()) reference String @unique bookingId String customerId String amount Decimal @db.Decimal(10,2) method PaymentMethod status PaymentState @default(CREATED) failureReason String? createdAt DateTime @default(now()) updatedAt DateTime @updatedAt booking Booking @relation(fields:[bookingId],references:[id]) customer User @relation(fields:[customerId],references:[id]) attempts PaymentAttempt[] refunds Refund[] ledgerEntries FinancialLedgerEntry[] @@index([customerId,createdAt]) @@index([bookingId,status]) }
-model PaymentAttempt { id String @id @default(cuid()) paymentId String outcome PaymentState createdAt DateTime @default(now()) payment Payment @relation(fields:[paymentId],references:[id],onDelete:Cascade) }
-model Commission { id String @id @default(cuid()) bookingId String paymentId String rate Decimal @db.Decimal(5,2) amount Decimal @db.Decimal(10,2) createdAt DateTime @default(now()) booking Booking @relation(fields:[bookingId],references:[id]) @@unique([bookingId]) }
-model WorkerEarning { id String @id @default(cuid()) bookingId String workerId String grossAmount Decimal @db.Decimal(10,2) commission Decimal @db.Decimal(10,2) netAmount Decimal @db.Decimal(10,2) status EarningStatus @default(PENDING) createdAt DateTime @default(now()) booking Booking @relation(fields:[bookingId],references:[id]) worker WorkerProfile @relation(fields:[workerId],references:[id]) @@unique([bookingId]) }
-model WorkerPayout { id String @id @default(cuid()) workerId String requesterId String amount Decimal @db.Decimal(10,2) status PayoutStatus @default(REQUESTED) reason String? createdAt DateTime @default(now()) updatedAt DateTime @updatedAt worker WorkerProfile @relation(fields:[workerId],references:[id]) requester User @relation(fields:[requesterId],references:[id]) ledgerEntries FinancialLedgerEntry[] @@index([workerId,status]) }
-model Refund { id String @id @default(cuid()) paymentId String bookingId String amount Decimal @db.Decimal(10,2) status RefundStatus @default(REQUESTED) reason String? createdAt DateTime @default(now()) updatedAt DateTime @updatedAt payment Payment @relation(fields:[paymentId],references:[id]) booking Booking @relation(fields:[bookingId],references:[id]) }
-model FinancialLedgerEntry { id String @id @default(cuid()) type LedgerType amount Decimal @db.Decimal(10,2) bookingId String? paymentId String? payoutId String? note String? createdAt DateTime @default(now()) booking Booking? @relation(fields:[bookingId],references:[id]) payment Payment? @relation(fields:[paymentId],references:[id]) payout WorkerPayout? @relation(fields:[payoutId],references:[id]) @@index([type,createdAt]) }
-model PlatformConfiguration { id String @id @default(cuid()) commissionRate Decimal @db.Decimal(5,2) @default(10) updatedAt DateTime @updatedAt }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  WORKER
+  ADMIN
+}
+enum VerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  DECLINED
+  CANCELLED
+  EXPIRED
+  DISPUTED
+}
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+enum ComplaintStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  CLOSED
+}
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+enum PaymentState {
+  CREATED
+  PENDING
+  SUCCESSFUL
+  FAILED
+  CANCELLED
+  REFUND_PENDING
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+enum PaymentMethod {
+  UPI
+  CARD
+  NET_BANKING
+  PAY_LATER
+}
+enum EarningStatus {
+  PENDING
+  AVAILABLE
+  PROCESSING
+  PAID
+  ON_HOLD
+  REVERSED
+}
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PROCESSING
+  COMPLETED
+  REJECTED
+}
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  PROCESSING
+  COMPLETED
+  REJECTED
+}
+enum LedgerType {
+  PAYMENT_SUCCESS
+  PAYMENT_FAILURE
+  COMMISSION_CREDIT
+  WORKER_EARNING_CREDIT
+  REFUND_INITIATED
+  REFUND_COMPLETED
+  WORKER_PAYOUT_REQUESTED
+  WORKER_PAYOUT_COMPLETED
+  EARNING_REVERSAL
+}
+
+model User {
+  id                String  @id @default(cuid())
+  fullName          String
+  email             String  @unique
+  phone             String
+  passwordHash      String
+  role              Role
+  isActive          Boolean @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  workerProfile     WorkerProfile?
+  customerBookings  Booking[] @relation("CustomerBookings")
+  complaints        Complaint[] @relation("Reporter")
+  notifications     Notification[]
+  payments          Payment[]
+  payouts           WorkerPayout[]
+}
+
+model ServiceCategory {
+  id          String @id @default(cuid())
+  name        String @unique
+  slug        String @unique
+  description String
+  imageUrl    String
+  isActive    Boolean @default(true)
+  workers     WorkerService[]
+  bookings    Booking[]
+}
+
+model WorkerProfile {
+  id                 String @id @default(cuid())
+  userId             String @unique
+  bio                String
+  skills             String
+  experienceYears    Int
+  languages          String
+  hourlyRate         Decimal @db.Decimal(10, 2)
+  photoUrl           String?
+  verificationStatus VerificationStatus @default(NOT_SUBMITTED)
+  rejectionReason    String?
+  isAvailable        Boolean @default(true)
+  user               User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services           WorkerService[]
+  availability       Availability[]
+  bookings           Booking[] @relation("WorkerBookings")
+  documents          VerificationDocument[]
+  earnings           WorkerEarning[]
+  payouts            WorkerPayout[]
+}
+
+model WorkerService {
+  workerId   String
+  categoryId String
+  worker     WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  category   ServiceCategory @relation(fields: [categoryId], references: [id])
+  @@id([workerId, categoryId])
+}
+
+model VerificationDocument {
+  id          String @id @default(cuid())
+  workerId    String
+  docType     String
+  docNumber   String
+  privatePath String
+  status      VerificationStatus @default(PENDING)
+  submittedAt DateTime @default(now())
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+}
+
+model Availability {
+  id        String @id @default(cuid())
+  workerId  String
+  date      DateTime
+  startTime String
+  endTime   String
+  worker    WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  @@index([workerId, date])
+}
+
+model Booking {
+  id                 String @id @default(cuid())
+  customerId         String
+  workerId           String
+  categoryId         String
+  serviceDate        DateTime
+  startTime          String
+  durationHours      Int
+  totalAmount        Decimal @db.Decimal(10, 2)
+  workerEarnings     Decimal @db.Decimal(10, 2)
+  commission         Decimal @db.Decimal(10, 2)
+  address            String
+  instructions       String?
+  status             BookingStatus @default(PENDING)
+  paymentStatus      PaymentStatus @default(UNPAID)
+  cancelledById      String?
+  cancellationReason String?
+  cancelledAt        DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  customer           User @relation("CustomerBookings", fields: [customerId], references: [id])
+  worker             WorkerProfile @relation("WorkerBookings", fields: [workerId], references: [id])
+  category           ServiceCategory @relation(fields: [categoryId], references: [id])
+  complaints         Complaint[]
+  activities         BookingActivity[]
+  reschedules        BookingRescheduleRequest[]
+  cancellations      BookingCancellationRequest[]
+  notifications      Notification[]
+  payments           Payment[]
+  commissions        Commission[]
+  earnings           WorkerEarning[]
+  refunds            Refund[]
+  ledgerEntries      FinancialLedgerEntry[]
+  @@index([workerId, serviceDate])
+  @@index([customerId, createdAt])
+  @@index([status])
+}
+
+model Complaint {
+  id          String @id @default(cuid())
+  bookingId   String
+  reporterId  String
+  category    String
+  description String
+  status      ComplaintStatus @default(OPEN)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  booking     Booking @relation(fields: [bookingId], references: [id])
+  reporter    User @relation("Reporter", fields: [reporterId], references: [id])
+}
+
+model BookingActivity {
+  id        String @id @default(cuid())
+  bookingId String
+  status    BookingStatus?
+  note      String?
+  actorId   String?
+  createdAt DateTime @default(now())
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  @@index([bookingId, createdAt])
+}
+
+model BookingRescheduleRequest {
+  id                String @id @default(cuid())
+  bookingId         String
+  requesterId       String
+  proposedDate      DateTime
+  proposedStartTime String
+  proposedDuration  Int
+  status            RequestStatus @default(PENDING)
+  decisionNote      String?
+  createdAt         DateTime @default(now())
+  decidedAt         DateTime?
+  booking           Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model BookingCancellationRequest {
+  id           String @id @default(cuid())
+  bookingId    String
+  requesterId  String
+  reason       String
+  status       RequestStatus @default(PENDING)
+  decisionNote String?
+  createdAt    DateTime @default(now())
+  decidedAt    DateTime?
+  booking      Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String @id @default(cuid())
+  userId    String
+  bookingId String?
+  title     String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+}
+
+model AdminAuditLog {
+  id        String @id @default(cuid())
+  adminId   String
+  action    String
+  entityId  String
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+model Payment {
+  id            String @id @default(cuid())
+  reference     String @unique
+  bookingId     String
+  customerId    String
+  amount        Decimal @db.Decimal(10, 2)
+  method        PaymentMethod
+  status        PaymentState @default(CREATED)
+  failureReason String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  booking       Booking @relation(fields: [bookingId], references: [id])
+  customer      User @relation(fields: [customerId], references: [id])
+  attempts      PaymentAttempt[]
+  refunds       Refund[]
+  ledgerEntries FinancialLedgerEntry[]
+  @@index([customerId, createdAt])
+  @@index([bookingId, status])
+}
+
+model PaymentAttempt {
+  id        String @id @default(cuid())
+  paymentId String
+  outcome   PaymentState
+  createdAt DateTime @default(now())
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+}
+
+model Commission {
+  id        String @id @default(cuid())
+  bookingId String @unique
+  paymentId String
+  rate      Decimal @db.Decimal(5, 2)
+  amount    Decimal @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  booking   Booking @relation(fields: [bookingId], references: [id])
+}
+
+model WorkerEarning {
+  id           String @id @default(cuid())
+  bookingId    String @unique
+  workerId     String
+  grossAmount  Decimal @db.Decimal(10, 2)
+  commission   Decimal @db.Decimal(10, 2)
+  netAmount    Decimal @db.Decimal(10, 2)
+  status       EarningStatus @default(PENDING)
+  createdAt    DateTime @default(now())
+  booking      Booking @relation(fields: [bookingId], references: [id])
+  worker       WorkerProfile @relation(fields: [workerId], references: [id])
+}
+
+model WorkerPayout {
+  id           String @id @default(cuid())
+  workerId     String
+  requesterId  String
+  amount       Decimal @db.Decimal(10, 2)
+  status       PayoutStatus @default(REQUESTED)
+  reason       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  worker       WorkerProfile @relation(fields: [workerId], references: [id])
+  requester    User @relation(fields: [requesterId], references: [id])
+  ledgerEntries FinancialLedgerEntry[]
+  @@index([workerId, status])
+}
+
+model Refund {
+  id        String @id @default(cuid())
+  paymentId String
+  bookingId String
+  amount    Decimal @db.Decimal(10, 2)
+  status    RefundStatus @default(REQUESTED)
+  reason    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  payment   Payment @relation(fields: [paymentId], references: [id])
+  booking   Booking @relation(fields: [bookingId], references: [id])
+}
+
+model FinancialLedgerEntry {
+  id        String @id @default(cuid())
+  type      LedgerType
+  amount    Decimal @db.Decimal(10, 2)
+  bookingId String?
+  paymentId String?
+  payoutId  String?
+  note      String?
+  createdAt DateTime @default(now())
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  payment   Payment? @relation(fields: [paymentId], references: [id])
+  payout    WorkerPayout? @relation(fields: [payoutId], references: [id])
+  @@index([type, createdAt])
+}
+
+model PlatformConfiguration {
+  id             String @id @default(cuid())
+  commissionRate Decimal @default(10) @db.Decimal(5, 2)
+  updatedAt      DateTime @updatedAt
+}
