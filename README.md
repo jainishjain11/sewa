@@ -1,19 +1,75 @@
-# SEWA — Trusted help. Right at home.
+# SEWA
 
-Phase 1 marketplace MVP built with Next.js App Router, TypeScript, Prisma and MySQL.
+**Trusted help. Right at home.**
+
+SEWA is a portfolio-grade home-help marketplace prototype connecting households with verified babysitters, elder-care providers, cooks, and house helpers.
+
+## Technology
+
+- Next.js App Router and React
+- TypeScript, Tailwind CSS, and Zod
+- Prisma ORM with MySQL
+- bcrypt password hashing and signed HTTP-only sessions
 
 ## Run locally
 
-1. Create MySQL database `sewa` and copy `.env.example` to `.env`.
-2. Run `npm install`, then `npx prisma generate` and `npx prisma migrate dev --name init`.
-3. Run `npm run db:seed` and `npm run dev`.
+1. Create a MySQL database named `sewa` and copy `.env.example` to `.env`.
+2. Run `npm install`.
+3. Run `npx prisma generate`, `npx prisma migrate dev --name init`, and `npm run db:seed`.
+4. Run `npm run dev` and open `http://localhost:3000`.
 
-Demo admin: `admin@sewa.local` / `ChangeMe123!`. Seeded workers use `worker1@sewa.local` through `worker8@sewa.local`, with the same password. The schema includes role-based users, private verification records, availability, bookings, complaints and server-side price/commission fields.
+## Demo accounts
 
-## Phase 1 notes
+- Admin: `admin@sewa.local` / `ChangeMe123!`
+- Workers: `worker1@sewa.local` through `worker8@sewa.local` / `ChangeMe123!`
 
-Phase 2 adds an advanced booking foundation: lifecycle statuses, server-side transitions, conflict checks, activity timelines, notifications, cancellation metadata, rescheduling/cancellation request models, dispute-compatible statuses, and authenticated booking APIs. Payment remains deliberately offline/unpaid. Before production, add a proper time-range overlap query, recurring availability rules, calendar UI, expiry worker/cron, reschedule and admin review screens, and private document storage.
+The seed uses fictional data only. No real identity documents, payment credentials, bank details, or UPI credentials are collected.
 
-## Phase 3 simulated finance
+## Implemented functionality
 
-Phase 3 adds internal-only simulated payments, backend commission calculation, worker earnings, payout requests, financial ledger entries and a customer payment history. No gateway, bank details, credentials, or real-money transfer is used. Every transaction is labelled as a demo. Use `POST /api/payments` with `bookingId`, `method` (`UPI`, `CARD`, `NET_BANKING`, `PAY_LATER`) and deterministic `outcome` (`SUCCESSFUL`, `FAILED`, or `CANCELLED`) to test the flow. Workers can request simulated payouts through `POST /api/payouts`.
+### Phase 1
+
+- SEWA public homepage, services, worker listings, and verified profiles
+- Prisma models for users, workers, services, availability, bookings, complaints, and verification records
+- Role-aware authentication foundation and demo seed data
+
+### Phase 2 booking foundation
+
+- Booking lifecycle statuses and server-side transition rules
+- Authenticated booking creation and status APIs
+- Server-side price calculation and booking conflict checks
+- Booking activity timeline records
+- In-app notification listing and read operations
+- Cancellation metadata and rescheduling/cancellation request models
+- Customer/worker booking dashboard
+
+### Phase 3 simulated finance
+
+Phase 3 adds internal-only simulated payment records, deterministic success/failure/cancel outcomes, backend commission calculation, worker earnings, payout requests, financial ledger entries, and customer payment history. Supported demo methods are UPI, card, net banking, and pay later. No gateway, bank details, credentials, or real-money transfer is used. Every transaction is labelled as a demo.
+
+Authenticated customers can test a payment with `POST /api/payments`:
+
+```json
+{"bookingId":"BOOKING_ID","method":"UPI","outcome":"SUCCESSFUL"}
+```
+
+Workers can request a simulated payout with `POST /api/payouts`:
+
+```json
+{"amount":270}
+```
+
+## Useful commands
+
+```bash
+npm run dev
+npm run typecheck
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run build
+```
+
+## Known limitations
+
+Remaining production-oriented work includes recurring availability rules, precise time-range overlap checks, automated pending-booking expiry, complete rescheduling and refund workflows, admin payout approvals, downloadable PDF receipts, reconciliation UI, private object storage, and automated integration tests. Real payment gateways, real payouts, reviews, live chat, and Phase 4 features are intentionally excluded.
