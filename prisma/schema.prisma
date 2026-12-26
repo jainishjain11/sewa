@@ -93,6 +93,19 @@ enum LedgerType {
   WORKER_PAYOUT_COMPLETED
   EARNING_REVERSAL
 }
+enum ReportReason {
+  ABUSE
+  SPAM
+  FALSE_INFORMATION
+  PERSONAL_INFORMATION
+  HARASSMENT
+  OTHER
+}
+enum ModerationStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
 
 model User {
   id                String  @id @default(cuid())
@@ -110,6 +123,13 @@ model User {
   notifications     Notification[]
   payments          Payment[]
   payouts           WorkerPayout[]
+  reviewsGiven      Review[] @relation("ReviewCustomer")
+  reviewsReceived   Review[] @relation("ReviewWorker")
+  reviewResponses   ReviewResponse[]
+  reviewReports     ReviewReport[] @relation("ReviewReporter")
+  conversationsAsCustomer Conversation[] @relation("ConversationCustomer")
+  conversationsAsWorker Conversation[] @relation("ConversationWorker")
+  messages          Message[]
 }
 
 model ServiceCategory {
@@ -206,6 +226,8 @@ model Booking {
   earnings           WorkerEarning[]
   refunds            Refund[]
   ledgerEntries      FinancialLedgerEntry[]
+  reviews            Review[]
+  conversations      Conversation[]
   @@index([workerId, serviceDate])
   @@index([customerId, createdAt])
   @@index([status])
@@ -380,4 +402,74 @@ model PlatformConfiguration {
   id             String @id @default(cuid())
   commissionRate Decimal @default(10) @db.Decimal(5, 2)
   updatedAt      DateTime @updatedAt
+}
+
+model Review {
+  id               String @id @default(cuid())
+  bookingId        String @unique
+  customerId       String
+  workerId         String
+  rating           Int
+  title            String?
+  feedback         String
+  serviceQuality   Int
+  punctuality      Int
+  professionalism  Int
+  communication    Int
+  isVisible        Boolean @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  booking          Booking @relation(fields: [bookingId], references: [id])
+  customer         User @relation("ReviewCustomer", fields: [customerId], references: [id])
+  worker           User @relation("ReviewWorker", fields: [workerId], references: [id])
+  response         ReviewResponse?
+  reports          ReviewReport[]
+  @@index([workerId, isVisible, createdAt])
+}
+model ReviewResponse {
+  id        String @id @default(cuid())
+  reviewId  String @unique
+  workerId  String
+  content   String
+  isVisible Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  review    Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  worker    User @relation(fields: [workerId], references: [id])
+}
+model ReviewReport {
+  id          String @id @default(cuid())
+  reviewId    String
+  reporterId  String
+  reason      ReportReason
+  explanation String?
+  status      ModerationStatus @default(OPEN)
+  createdAt   DateTime @default(now())
+  resolvedAt  DateTime?
+  review      Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter    User @relation("ReviewReporter", fields: [reporterId], references: [id])
+  @@index([status, createdAt])
+}
+model Conversation {
+  id         String @id @default(cuid())
+  bookingId  String @unique
+  customerId String
+  workerId   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customer   User @relation("ConversationCustomer", fields: [customerId], references: [id])
+  worker     User @relation("ConversationWorker", fields: [workerId], references: [id])
+  messages   Message[]
+}
+model Message {
+  id             String @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String
+  readAt         DateTime?
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User @relation(fields: [senderId], references: [id])
+  @@index([conversationId, createdAt])
 }
