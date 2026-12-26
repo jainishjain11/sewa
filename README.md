@@ -59,6 +59,26 @@ Workers can request a simulated payout with `POST /api/payouts`:
 {"amount":270}
 ```
 
+### Phase 4 trust and communication foundation
+
+- Completed-booking review submission with 1–5 category ratings
+- One-review-per-booking database protection
+- Worker review responses with worker ownership checks
+- Review reporting with moderation reasons
+- Booking-linked customer/worker conversations
+- Participant-only message access and message-length validation
+- In-app notifications for new reviews, responses, and messages
+- Review, response, report, conversation, message, and moderation-ready Prisma models
+
+Review and messaging routes:
+
+- `GET/POST /api/reviews`
+- `POST /api/reviews/:id/response`
+- `POST /api/reviews/:id/report`
+- `GET/POST /api/conversations`
+
+All communication is internal to SEWA. No WhatsApp, SMS, email, voice, video, or external communication provider is integrated.
+
 ## Useful commands
 
 ```bash
@@ -68,8 +88,11 @@ npm run db:generate
 npm run db:migrate
 npm run db:seed
 npm run build
+npx prisma validate
 ```
+
+The TypeScript configuration uses the `@/*` alias without the deprecated `baseUrl` and `esModuleInterop` options. `npm run typecheck` should complete without errors after dependencies are installed.
 
 ## Known limitations
 
-Remaining production-oriented work includes recurring availability rules, precise time-range overlap checks, automated pending-booking expiry, complete rescheduling and refund workflows, admin payout approvals, downloadable PDF receipts, reconciliation UI, private object storage, and automated integration tests. Real payment gateways, real payouts, reviews, live chat, and Phase 4 features are intentionally excluded.
+Remaining production-oriented work includes recurring availability rules, precise time-range overlap checks, automated pending-booking expiry, complete rescheduling and refund workflows, admin payout approvals, downloadable PDF receipts, reconciliation UI, review moderation screens, conversation UI, private object storage, and automated integration tests. Real payment gateways, real payouts, SMS/WhatsApp, and Phase 5 features are intentionally excluded.
